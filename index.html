@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BDR Re-Engagement Engine</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:          #0D1117;
+      --panel:       #161B22;
+      --panel2:      #1C2128;
+      --border:      #30363D;
+      --border2:     #21262D;
+      --coral:       #FF6347;
+      --coral-dim:   #cc4f3a;
+      --coral-glow:  rgba(255,99,71,0.12);
+      --text:        #E6EDF3;
+      --text-sub:    #8B949E;
+      --text-muted:  #484F58;
+      --green:       #3FB950;
+      --blue:        #58A6FF;
+      --yellow:      #D29922;
+      --purple:      #BC8CFF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Header ── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: var(--coral);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #fff;
+    }
+    .logo-text h1 { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 0.02em; }
+    .logo-text p  { font-size: 11px; color: var(--text-sub); margin-top: 1px; }
+
+    /* ── Tab Nav ── */
+    .tab-nav { display: flex; gap: 2px; }
+    .tab-btn {
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-sub);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+      height: 60px;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--coral); border-bottom-color: var(--coral); }
+
+    .status-pill {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px; color: var(--text-sub);
+    }
+    .pulse { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
+
+    /* ── Tab Content ── */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Main layout ── */
+    .main-wrap { padding: 24px 28px; max-width: 1440px; margin: 0 auto; }
+
+    /* ── Stat Cards ── */
+    .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 22px; }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover { border-color: var(--coral); }
+    .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+    .stat-value { font-size: 30px; font-weight: 700; color: var(--text); line-height: 1; }
+    .stat-value.coral  { color: var(--coral); }
+    .stat-value.green  { color: var(--green); }
+    .stat-value.blue   { color: var(--blue); }
+    .stat-value.yellow { color: var(--yellow); }
+    .stat-delta { font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+
+    /* ── Two-column ── */
+    .columns { display: grid; grid-template-columns: 1fr 360px; gap: 18px; }
+    .col-left { display: flex; flex-direction: column; gap: 18px; }
+    .col-right { display: flex; flex-direction: column; gap: 18px; }
+
+    /* ── Panel ── */
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .panel-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border2);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .panel-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── Button ── */
+    .coral-btn {
+      background: var(--coral); color: #fff; border: none; border-radius: 7px;
+      padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: opacity .15s, transform .1s; display: flex; align-items: center; gap: 6px;
+    }
+    .coral-btn:hover { opacity: .88; }
+    .coral-btn:active { transform: scale(.97); }
+    .coral-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .ghost-btn {
+      background: transparent; color: var(--text-sub); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 14px; font-size: 12px; cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+    .ghost-btn:hover { border-color: var(--coral); color: var(--coral); }
+
+    /* ── Event Feed ── */
+    #event-feed { height: 380px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .event-item {
+      background: var(--panel2); border: 1px solid var(--border2);
+      border-radius: 7px; padding: 10px 12px;
+      display: flex; gap: 10px; align-items: flex-start;
+      animation: slideIn .25s ease;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+    .ev-icon { width: 26px; height: 26px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+    .ev-icon.login   { background: #1c2f4a; }
+    .ev-icon.sfdc    { background: #1a3024; }
+    .ev-icon.skip    { background: #2e2a18; }
+    .ev-icon.enroll  { background: #2e1818; }
+    .ev-icon.recurr  { background: #2e1a2e; }
+    .ev-body { flex: 1; min-width: 0; }
+    .ev-name   { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ev-detail { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .ev-time   { font-size: 10px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+
+    /* ── Enrolled Table ── */
+    #enrolled-list { height: 280px; overflow-y: auto; }
+    .enrolled-row {
+      padding: 12px 18px; border-bottom: 1px solid var(--border2);
+      display: flex; align-items: center; gap: 10px;
+      animation: slideIn .25s ease; transition: background .15s;
+    }
+    .enrolled-row:hover { background: var(--panel2); }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    .enr-info { flex: 1; min-width: 0; }
+    .enr-name    { font-size: 12px; font-weight: 600; color: var(--text); }
+    .enr-company { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .tag { font-size: 10px; border-radius: 9px; padding: 2px 8px; white-space: nowrap; border: 1px solid; }
+    .tag-days  { background: #1c2128; border-color: var(--border); color: var(--text-sub); }
+    .tag-seq   { background: rgba(255,99,71,.1); border-color: var(--coral-dim); color: var(--coral); }
+    .tag-recur { background: rgba(188,140,255,.1); border-color: #8b5cf6; color: var(--purple); }
+
+    /* ── Recurring Inactive Panel ── */
+    #recurring-list { height: 200px; overflow-y: auto; }
+    .recur-row {
+      padding: 10px 18px; border-bottom: 1px solid var(--border2);
+      display: flex; align-items: center; gap: 10px;
+      animation: slideIn .25s ease;
+    }
+    .recur-badge {
+      font-size: 10px; background: rgba(188,140,255,.12);
+      border: 1px solid #8b5cf6; border-radius: 9px;
+      padding: 2px 8px; color: var(--purple); white-space: nowrap;
+    }
+
+    /* ── Config ── */
+    .cfg-section { padding: 14px 18px; border-bottom: 1px solid var(--border2); }
+    .cfg-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+    .cfg-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .cfg-row:last-child { margin-bottom: 0; }
+    .cfg-key { font-size: 12px; color: var(--text-sub); }
+    .cfg-val { font-size: 12px; color: var(--text); font-weight: 600; }
+    .cfg-val.green  { color: var(--green); }
+    .cfg-val.coral  { color: var(--coral); }
+    .cfg-val.purple { color: var(--purple); }
+    .threshold-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+    .threshold-row input[type=range] { flex: 1; accent-color: var(--coral); }
+    .threshold-num { font-size: 14px; font-weight: 700; color: var(--coral); min-width: 32px; text-align: right; }
+
+    /* ── Sequence Steps ── */
+    .seq-list { padding: 12px 18px; }
+    .seq-step { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .seq-step:last-child { margin-bottom: 0; }
+    .seq-num {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--panel2); border: 1px solid var(--border);
+      font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-sub); flex-shrink: 0;
+    }
+    .seq-info { flex: 1; }
+    .seq-name { font-size: 12px; color: var(--text); }
+    .seq-day  { font-size: 10px; color: var(--text-muted); }
+    .badge-auto   { background: #1c2f4a; color: var(--blue);   border: 1px solid #1e3a6e; font-size: 10px; border-radius: 8px; padding: 1px 7px; }
+    .badge-manual { background: #2e2a18; color: var(--yellow); border: 1px solid #6b4f00; font-size: 10px; border-radius: 8px; padding: 1px 7px; }
+    .badge-trigger{ background: rgba(255,99,71,.1); color: var(--coral); border: 1px solid var(--coral-dim); font-size: 10px; border-radius: 8px; padding: 1px 7px; }
+    .seq-divider { border: none; border-top: 1px dashed var(--border); margin: 8px 0; }
+
+    /* ── Empty State ── */
+    .empty { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .empty .ei { font-size: 32px; margin-bottom: 10px; }
+    .empty p { font-size: 13px; }
+
+    /* ────────────────────────────────────────────
+       REPORTING TAB
+    ──────────────────────────────────────────── */
+    .report-wrap { padding: 24px 28px; max-width: 1440px; margin: 0 auto; }
+
+    .report-stats { display: grid; grid-template-columns: repeat(6,1fr); gap: 12px; margin-bottom: 22px; }
+    .r-stat {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    .r-stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+    .r-stat-value { font-size: 24px; font-weight: 700; color: var(--text); }
+    .r-stat-value.coral  { color: var(--coral); }
+    .r-stat-value.green  { color: var(--green); }
+    .r-stat-value.blue   { color: var(--blue); }
+    .r-stat-value.yellow { color: var(--yellow); }
+    .r-stat-value.purple { color: var(--purple); }
+    .r-stat-delta { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+    .report-charts { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .chart-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+    .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .chart-sub   { font-size: 11px; color: var(--text-muted); margin-bottom: 16px; }
+
+    .report-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+    /* Funnel */
+    .funnel-table { width: 100%; border-collapse: collapse; }
+    .funnel-table th {
+      font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--text-muted); font-weight: 600;
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .funnel-table td { padding: 10px 12px; font-size: 12px; border-bottom: 1px solid var(--border2); }
+    .funnel-table tr:last-child td { border-bottom: none; }
+    .funnel-table tr:hover td { background: var(--panel2); }
+    .funnel-bar-wrap { width: 100px; }
+    .funnel-bar-bg { background: var(--panel2); border-radius: 3px; height: 6px; overflow: hidden; }
+    .funnel-bar-fill { height: 6px; border-radius: 3px; background: var(--coral); }
+
+    /* Monthly breakdown table */
+    .month-table { width: 100%; border-collapse: collapse; }
+    .month-table th {
+      font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--text-muted); font-weight: 600;
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .month-table td { padding: 10px 12px; font-size: 12px; border-bottom: 1px solid var(--border2); color: var(--text); }
+    .month-table tr:last-child td { border-bottom: none; }
+    .month-table tr:hover td { background: var(--panel2); }
+    .month-table .td-num { color: var(--text-sub); }
+    .month-table .td-coral { color: var(--coral); font-weight: 600; }
+    .month-table .td-green { color: var(--green); font-weight: 600; }
+
+    /* ────────────────────────────────────────────
+       FEATURES TAB
+    ──────────────────────────────────────────── */
+    .features-wrap { padding: 24px 28px; max-width: 900px; margin: 0 auto; }
+    .features-intro { margin-bottom: 24px; }
+    .features-intro h2 { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .features-intro p  { font-size: 13px; color: var(--text-sub); line-height: 1.6; }
+
+    .feature-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px 22px; margin-bottom: 14px;
+      display: flex; gap: 18px; align-items: flex-start;
+      transition: border-color .2s;
+    }
+    .feature-card:hover { border-color: var(--coral); }
+    .feature-icon {
+      width: 40px; height: 40px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .feature-body { flex: 1; }
+    .feature-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .feature-desc  { font-size: 13px; color: var(--text-sub); line-height: 1.55; }
+    .feature-tags  { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .feature-tag {
+      font-size: 10px; border-radius: 8px; padding: 2px 8px;
+      border: 1px solid var(--border); color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     HEADER
+════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <svg height="28" viewBox="0 0 2681 789" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;width:auto">
+      <path d="M2134.84 290.352C2173.39 290.352 2204.88 299.854 2229.32 318.858C2253.75 338.043 2265.97 367.725 2265.97 407.905V575.141H2196.47V549.079L2195.23 550.164C2170.88 571.341 2142.06 581.929 2108.78 581.929C2076.2 581.929 2049.77 573.693 2029.5 557.223C2009.23 540.934 1999.1 519.668 1999.1 493.424C1999.1 464.646 2010.05 441.751 2031.95 424.738C2054.03 407.544 2082.9 398.946 2118.55 398.946C2139.91 398.946 2162.53 403.381 2186.42 412.249V399.489L2186.41 398.499C2186.13 385.025 2180.16 374.224 2168.5 366.097C2156.2 357.59 2140.9 353.337 2122.62 353.337C2096.56 353.337 2073.94 360.938 2054.75 376.142H2048.51L2020.82 332.704V325.916L2022.15 324.872C2036.05 314.149 2053.43 305.719 2074.3 299.582C2095.11 293.429 2115.29 290.352 2134.84 290.352ZM1968.16 207L1974.95 211.072V575.141H1902.46V543.92C1878.21 568.897 1848.43 581.567 1813.14 581.929C1772.78 581.929 1739.39 567.902 1712.96 539.848C1686.54 511.794 1673.33 477.225 1673.33 436.14C1673.33 395.055 1686.54 360.486 1712.96 332.432C1739.39 304.379 1772.78 290.352 1813.14 290.352C1840.65 290.352 1865.99 298.134 1889.16 313.7V215.959L1968.16 207ZM1517.19 290.352C1555.74 290.352 1587.24 299.854 1611.67 318.858C1636.1 338.043 1648.32 367.725 1648.32 407.905V575.141H1578.82V549.079C1554.21 570.979 1524.98 581.929 1491.13 581.929C1458.55 581.929 1432.13 573.693 1411.86 557.223C1391.59 540.934 1381.45 519.668 1381.45 493.424C1381.45 464.646 1392.4 441.751 1414.3 424.738C1436.38 407.544 1465.25 398.946 1500.9 398.946C1522.26 398.946 1544.89 403.381 1568.78 412.249V399.489C1568.78 385.553 1562.8 374.422 1550.86 366.097C1538.55 357.59 1523.26 353.337 1504.98 353.337C1478.91 353.337 1456.29 360.938 1437.1 376.142H1430.86L1403.17 332.704V325.916C1417.29 314.695 1435.11 305.917 1456.65 299.582C1477.47 293.429 1497.65 290.352 1517.19 290.352ZM2449.5 290.352C2465.42 290.352 2480.99 293.519 2496.19 299.854L2499.99 306.641L2482.35 366.639L2476.1 370.44L2475.23 369.963C2467.01 365.588 2456.16 363.575 2442.71 363.925C2426.06 363.925 2412.57 369.626 2402.26 381.028C2391.76 392.612 2386.51 407.634 2386.51 426.095V575.141H2300.45V297.139H2372.67V333.247L2373.52 332.03C2393.31 304.244 2418.63 290.352 2449.5 290.352ZM2131.58 449.986C2116.02 449.986 2103.57 453.606 2094.25 460.845C2084.93 468.085 2080.27 477.678 2080.27 489.623C2080.27 501.025 2084.71 510.166 2093.57 517.043C2102.44 523.921 2114.12 527.36 2128.6 527.36C2145.07 527.36 2159.09 522.473 2170.68 512.699C2182.26 503.288 2188.05 492.066 2188.05 479.035V463.832L2186.21 463.005C2166.64 454.326 2148.43 449.986 2131.58 449.986ZM1513.94 449.986C1498.37 449.986 1485.93 453.606 1476.61 460.845C1467.29 468.085 1462.62 477.678 1462.62 489.623C1462.62 501.025 1467.06 510.166 1475.93 517.043C1484.8 523.921 1496.47 527.36 1510.95 527.36C1527.42 527.36 1541.45 522.473 1553.03 512.699C1564.61 503.288 1570.41 492.066 1570.41 479.035V463.832L1568.57 463.005C1548.99 454.326 1530.78 449.986 1513.94 449.986ZM1825.19 363.925C1805.1 363.925 1788.81 370.712 1776.32 384.286C1763.65 398.041 1757.32 415.326 1757.32 436.14C1757.32 457.135 1763.65 474.329 1776.32 487.723C1788.81 501.478 1805.1 508.356 1825.19 508.356C1844.56 508.356 1860.57 501.749 1873.24 488.537C1885.91 475.687 1892.25 458.221 1892.25 436.14C1892.25 414.24 1885.91 396.684 1873.24 383.472C1860.57 370.44 1844.56 363.925 1825.19 363.925ZM1163.66 575.141V439.398H1214.16L1287.19 575.141H1373.25L1377.32 568.354L1301.03 428.267C1323.66 419.579 1341.17 406.729 1353.56 389.716C1365.96 372.703 1372.16 352.432 1372.16 328.903C1372.16 292.705 1360.13 264.47 1336.05 244.199C1311.98 223.928 1277.5 213.792 1232.62 213.792H1077.05V575.141H1163.66ZM492.5 207C596.053 207 680 290.947 680 394.5C680 498.053 596.053 582 492.5 582C388.947 582 305 498.053 305 394.5C305 290.947 388.947 207 492.5 207ZM892.728 207.005C923.135 207.005 951.46 213.249 977.704 225.738C1004.13 238.588 1026.21 255.873 1043.95 277.592V283.836L990.464 328.36H984.491L983.499 327.177C959.93 299.369 929.673 285.465 892.728 285.465C862.503 285.465 836.893 295.691 815.898 316.143C795.084 336.776 784.677 362.839 784.677 394.331C784.677 425.824 795.084 451.886 815.898 472.519C836.893 493.152 862.503 503.469 892.728 503.469C930.194 503.469 960.781 489.171 984.491 460.574H990.464L1043.95 505.098V511.07L1042.61 512.691C1024.76 534.177 1003.04 551.012 977.432 563.196C951.189 575.684 922.592 581.929 891.642 581.929C836.802 581.929 790.559 564.01 752.913 528.174C715.267 492.338 696.443 447.724 696.443 394.331C696.443 340.939 715.267 296.324 752.913 260.488C790.559 224.833 837.164 207.005 892.728 207.005ZM153.39 207.005C182.168 207.005 208.502 211.983 232.393 221.937C256.103 231.892 275.016 245.104 289.133 261.574V267.547L246.51 316.686H240.266L239.076 315.474C214.035 290.213 185.926 277.405 154.747 277.049C140.087 277.049 128.232 279.99 119.183 285.872C110.133 291.754 105.608 299.582 105.608 309.356C105.608 320.577 111.581 329.536 123.526 336.233C130.766 340.215 136.467 343.02 140.63 344.649C143.526 345.735 150.766 348.45 162.349 352.794C202.529 365.644 230.311 376.413 245.696 385.101C278.817 405.01 295.559 434.059 295.921 472.248C295.921 506.274 282.437 533.061 255.469 552.608C228.32 572.155 194.566 581.929 154.204 581.929C121.988 581.929 92.396 576.046 65.4283 564.282C38.0986 552.698 16.2892 536.862 0 516.772V509.985L42.8949 460.574H48.8676L50.0736 461.906C61.8425 474.719 76.8247 485.587 95.0204 494.51C113.662 503.74 131.671 508.356 149.046 508.356C166.783 508.356 180.855 505.143 191.262 498.718C201.669 492.293 206.873 483.65 206.873 472.791C206.873 463.017 203.525 455.325 196.828 449.714C193.932 447.362 189.407 444.828 183.254 442.113C176.014 439.217 170.946 437.317 168.05 436.412C166.783 436.05 165.245 435.597 163.435 435.054C161.625 434.511 159.227 433.787 156.241 432.882C153.254 431.977 150.585 431.163 148.232 430.439C144.793 429.534 140.721 428.403 136.015 427.045C131.309 425.688 128.413 424.828 127.327 424.466C99.0927 415.779 74.7494 403.924 54.2974 388.901C29.6826 370.802 17.3752 345.735 17.3752 313.7C17.3752 282.026 29.954 256.325 55.1118 236.597C80.2696 216.869 113.029 207.005 153.39 207.005ZM492.499 285.476C432.286 285.476 383.475 334.288 383.475 394.5C383.475 454.712 432.286 503.523 492.499 503.523C552.711 503.523 601.522 454.712 601.522 394.5C601.522 334.288 552.711 285.476 492.499 285.476ZM1233.16 284.922C1248 284.922 1260.13 289.356 1269.54 298.225C1278.95 307.093 1283.66 318.767 1283.66 333.247C1283.66 347.183 1278.95 358.45 1269.54 367.047C1260.13 375.644 1248 379.942 1233.16 379.942H1163.66V284.922H1233.16Z" fill="#FFFFFF"/>
+      <path d="M766.055 592.214L806.469 621.652L805.724 622.684C735.957 718.289 623.48 780.742 496.357 781.981L492.501 782C368.171 782 257.517 723.446 186.611 632.411L226.079 601.711C287.836 681.001 384.212 732 492.501 732C605.053 732 704.737 676.905 766.055 592.214ZM685.216 533.335L725.632 562.77L724.901 563.787C672.615 635.442 587.995 682 492.501 682C409.131 682 334.05 646.514 281.537 589.823L318.223 555.851C361.603 602.684 423.628 632 492.501 632C571.835 632 642.084 593.101 685.216 533.335ZM492.501 107C588.437 107 673.398 153.99 725.624 226.209L685.199 255.645L684.474 254.642C641.282 195.456 571.382 157 492.501 157C423.637 157 361.619 186.308 318.24 233.131L281.549 199.162L281.772 198.923C334.274 142.38 409.256 107 492.501 107ZM492.501 7C621.659 7 736.058 70.1901 806.47 167.341L766.041 196.775L765.302 195.751C703.923 111.646 604.593 57 492.501 57C385.299 57 289.771 106.981 227.948 184.911L226.085 187.281L186.615 156.584C257.521 65.5514 368.173 7 492.501 7Z" fill="#FF4562"/>
+      <path d="M2652 209C2652 244.899 2623.35 274 2588 274C2552.65 274 2524 244.899 2524 209C2524 173.101 2552.65 144 2588 144C2623.35 144 2652 173.101 2652 209ZM2532.83 209C2532.83 239.947 2557.53 265.034 2588 265.034C2618.47 265.034 2643.17 239.947 2643.17 209C2643.17 178.053 2618.47 152.966 2588 152.966C2557.53 152.966 2532.83 178.053 2532.83 209Z" fill="#FFFFFF"/>
+      <path d="M2574.62 181.354V208.355H2591.47C2596 208.355 2599.48 207.184 2601.92 204.84C2604.39 202.496 2605.63 199.16 2605.63 194.83C2605.63 190.598 2604.35 187.294 2601.77 184.918C2599.2 182.542 2595.64 181.354 2591.08 181.354H2574.62ZM2574.62 216.119V244H2565.84V173.541H2592.25C2599.06 173.541 2604.49 175.462 2608.56 179.303C2612.66 183.111 2614.71 188.189 2614.71 194.537C2614.71 199.452 2613.46 203.701 2610.95 207.281C2608.45 210.862 2604.98 213.352 2600.55 214.752L2616.86 244H2606.56L2591.47 216.119H2574.62Z" fill="#FFFFFF"/>
+    </svg>
+    <div style="width:1px;height:28px;background:var(--border);margin:0 14px;flex-shrink:0"></div>
+    <div class="logo-text">
+      <h1>BDR Re-Engagement Engine</h1>
+      <p>Salesforce · Outreach · Integration Demo</p>
+    </div>
+  </div>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('live', this)">Live Feed</button>
+    <button class="tab-btn" onclick="switchTab('reporting', this)">Reporting</button>
+    <button class="tab-btn" onclick="switchTab('features', this)">Suggested Features</button>
+  </nav>
+
+  <div class="status-pill">
+    <div class="pulse"></div>
+    Listening for login events
+  </div>
+</header>
+
+<!-- ════════════════════════════════════════
+     TAB 1 — LIVE FEED
+════════════════════════════════════════ -->
+<div id="tab-live" class="tab-content active">
+  <div class="main-wrap">
+
+    <!-- Stat Row -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Login Events</div>
+        <div class="stat-value" id="stat-logins">0</div>
+        <div class="stat-delta">Today</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Passed Threshold</div>
+        <div class="stat-value green" id="stat-passed">0</div>
+        <div class="stat-delta" id="stat-thresh-label">21+ days inactive</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Enrolled</div>
+        <div class="stat-value coral" id="stat-enrolled">0</div>
+        <div class="stat-delta">Win-Back sequence</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Recurring Inactive</div>
+        <div class="stat-value" style="color:var(--purple)" id="stat-recur">0</div>
+        <div class="stat-delta">Multi-lapse pattern</div>
+      </div>
+    </div>
+
+    <div class="columns">
+
+      <!-- Left Column -->
+      <div class="col-left">
+
+        <!-- Event Feed -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Live Event Feed</div>
+              <div class="panel-sub">Step-by-step integration activity log</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="ghost-btn" onclick="clearFeed()">Clear</button>
+              <button class="coral-btn" id="fire-btn" onclick="fireLoginEvent()">▶ Simulate Login</button>
+              <button class="ghost-btn" id="fire-bulk-btn" onclick="fireBulkLogins()">⚡ Simulate 10</button>
+            </div>
+          </div>
+          <div id="event-feed">
+            <div class="empty">
+              <div class="ei">📡</div>
+              <p>Hit "Simulate Login" to run a free-tier user through the integration.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Enrolled -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Enrolled Contacts</div>
+              <div class="panel-sub">Added to Win-Back sequence</div>
+            </div>
+          </div>
+          <div id="enrolled-list">
+            <div class="empty"><div class="ei">🎯</div><p>Enrolled contacts appear here.</p></div>
+          </div>
+        </div>
+
+        <!-- Recurring Inactive -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Recurring Inactive Users</div>
+              <div class="panel-sub">Contacts with 2+ lapse cycles — flagged for high-touch sequence</div>
+            </div>
+            <span class="tag tag-recur" style="font-size:11px">Multi-Lapse Trigger</span>
+          </div>
+          <div id="recurring-list">
+            <div class="empty"><div class="ei">🔁</div><p>Contacts with repeated inactivity patterns appear here.</p></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column -->
+      <div class="col-right">
+
+        <!-- Config -->
+        <div class="panel">
+          <div class="panel-header">
+            <div><div class="panel-title">Integration Config</div></div>
+          </div>
+          <div class="cfg-section">
+            <div class="cfg-label">Inactivity Threshold</div>
+            <div class="threshold-row">
+              <input type="range" min="7" max="60" value="21" id="thresh-slider" oninput="updateThreshold(this.value)" />
+              <div class="threshold-num" id="thresh-display">21d</div>
+            </div>
+          </div>
+          <div class="cfg-section">
+            <div class="cfg-label">Connections</div>
+            <div class="cfg-row"><span class="cfg-key">☁️ Salesforce</span><span class="cfg-val green">Connected</span></div>
+            <div class="cfg-row"><span class="cfg-key">📬 Outreach</span><span class="cfg-val green">Connected</span></div>
+            <div class="cfg-row"><span class="cfg-key">🔗 Webhook</span><span class="cfg-val green">Active</span></div>
+          </div>
+          <div class="cfg-section">
+            <div class="cfg-label">Sequences</div>
+            <div class="cfg-row"><span class="cfg-key">Primary</span><span class="cfg-val coral">Win-Back Flow</span></div>
+            <div class="cfg-row"><span class="cfg-key">High-Touch</span><span class="cfg-val" style="color:var(--purple)">Multi-Lapse Flow</span></div>
+            <div class="cfg-row"><span class="cfg-key">Fallback</span><span class="cfg-val" style="color:var(--text-sub)">Nurture Track</span></div>
+            <div class="cfg-row"><span class="cfg-key">Dedupe</span><span class="cfg-val green">Enabled</span></div>
+          </div>
+        </div>
+
+        <!-- Sequence -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Win-Back Sequence</div>
+              <div class="panel-sub">Auto emails → manual calls → nurture trigger</div>
+            </div>
+          </div>
+          <div class="seq-list">
+            <div class="seq-step">
+              <div class="seq-num">1</div>
+              <div class="seq-info"><div class="seq-name">Welcome Back Email</div><div class="seq-day">Day 1 · Personalized re-intro</div></div>
+              <span class="badge-auto">Auto</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">2</div>
+              <div class="seq-info"><div class="seq-name">Value Reminder Email</div><div class="seq-day">Day 3 · Feature highlight</div></div>
+              <span class="badge-auto">Auto</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">3</div>
+              <div class="seq-info"><div class="seq-name">Case Study Email</div><div class="seq-day">Day 6 · Social proof</div></div>
+              <span class="badge-auto">Auto</span>
+            </div>
+            <hr class="seq-divider">
+            <div class="seq-step">
+              <div class="seq-num">4</div>
+              <div class="seq-info"><div class="seq-name">First Call Attempt</div><div class="seq-day">Day 9 · BDR dials</div></div>
+              <span class="badge-manual">Manual</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">5</div>
+              <div class="seq-info"><div class="seq-name">Follow-Up Email</div><div class="seq-day">Day 11 · Voicemail follow-through</div></div>
+              <span class="badge-auto">Auto</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">6</div>
+              <div class="seq-info"><div class="seq-name">Second Call Attempt</div><div class="seq-day">Day 13 · BDR dials</div></div>
+              <span class="badge-manual">Manual</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">7</div>
+              <div class="seq-info"><div class="seq-name">Third Call Attempt</div><div class="seq-day">Day 16 · Final dial</div></div>
+              <span class="badge-manual">Manual</span>
+            </div>
+            <div class="seq-step">
+              <div class="seq-num">8</div>
+              <div class="seq-info"><div class="seq-name">Last Email</div><div class="seq-day">Day 19 · Final touch</div></div>
+              <span class="badge-manual">Manual</span>
+            </div>
+            <hr class="seq-divider">
+            <div class="seq-step">
+              <div class="seq-num">→</div>
+              <div class="seq-info"><div class="seq-name">Move to Nurture Track</div><div class="seq-day">Day 20 · If no response after step 8</div></div>
+              <span class="badge-trigger">Trigger</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     TAB 2 — REPORTING
+════════════════════════════════════════ -->
+<div id="tab-reporting" class="tab-content">
+  <div class="report-wrap">
+
+    <div style="margin-bottom:20px">
+      <h2 style="font-size:16px;font-weight:700;color:var(--text)">6-Month Sequence Performance</h2>
+      <p style="font-size:12px;color:var(--text-sub);margin-top:3px">Simulated cohort · 1,000 contacts enrolled · Nov 2025 – Apr 2026</p>
+    </div>
+
+    <!-- Top stat cards -->
+    <div class="report-stats">
+      <div class="r-stat">
+        <div class="r-stat-label">Total Enrolled</div>
+        <div class="r-stat-value">1,000</div>
+        <div class="r-stat-delta">6-month cohort</div>
+      </div>
+      <div class="r-stat">
+        <div class="r-stat-label">Email Open Rate</div>
+        <div class="r-stat-value blue">28.6%</div>
+        <div class="r-stat-delta">Across 3 auto emails</div>
+      </div>
+      <div class="r-stat">
+        <div class="r-stat-label">Reply Rate</div>
+        <div class="r-stat-value">7.1%</div>
+        <div class="r-stat-delta">71 total replies</div>
+      </div>
+      <div class="r-stat">
+        <div class="r-stat-label">Call Connect Rate</div>
+        <div class="r-stat-value yellow">17.4%</div>
+        <div class="r-stat-delta">Across 3 call steps</div>
+      </div>
+      <div class="r-stat">
+        <div class="r-stat-label">Meetings Booked</div>
+        <div class="r-stat-value coral">58</div>
+        <div class="r-stat-delta">5.8% of enrolled</div>
+      </div>
+      <div class="r-stat">
+        <div class="r-stat-label">Pipeline Created</div>
+        <div class="r-stat-value green">$412K</div>
+        <div class="r-stat-delta">31 opportunities</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="report-charts">
+      <div class="chart-panel">
+        <div class="chart-title">Monthly Enrollments vs. Meetings Booked</div>
+        <div class="chart-sub">Month-over-month trend — integration was live all 6 months</div>
+        <canvas id="chart-monthly" height="220"></canvas>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Outcome Distribution</div>
+        <div class="chart-sub">Where did the 1,000 contacts end up?</div>
+        <canvas id="chart-outcomes" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom -->
+    <div class="report-bottom">
+
+      <!-- Funnel by step -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Step-by-Step Funnel</div>
+            <div class="panel-sub">Drop-off and engagement at each sequence step</div>
+          </div>
+        </div>
+        <div style="padding:0 4px">
+          <table class="funnel-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Step</th><th>Reached</th><th>Engaged</th><th>Rate</th><th style="width:100px"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>Welcome Back Email</td><td>1,000</td><td>291 opened</td><td>29.1%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:100%"></div></div></div></td></tr>
+              <tr><td>2</td><td>Value Reminder Email</td><td>928</td><td>261 opened</td><td>28.1%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:96%"></div></div></div></td></tr>
+              <tr><td>3</td><td>Case Study Email</td><td>877</td><td>244 opened</td><td>27.8%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:95%"></div></div></div></td></tr>
+              <tr><td>4</td><td>First Call Attempt</td><td>846</td><td>147 connected</td><td>17.4%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:60%" style="background:var(--yellow)"></div></div></div></td></tr>
+              <tr><td>5</td><td>Follow-Up Email</td><td>699</td><td>182 opened</td><td>26.0%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:89%"></div></div></div></td></tr>
+              <tr><td>6</td><td>Second Call Attempt</td><td>631</td><td>109 connected</td><td>17.3%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:59%"></div></div></div></td></tr>
+              <tr><td>7</td><td>Third Call Attempt</td><td>522</td><td>91 connected</td><td>17.4%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:60%"></div></div></div></td></tr>
+              <tr><td>8</td><td>Last Email</td><td>431</td><td>108 opened</td><td>25.1%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:86%"></div></div></div></td></tr>
+              <tr><td>→</td><td>Moved to Nurture</td><td style="color:var(--text-sub)">323</td><td style="color:var(--text-sub)">—</td><td style="color:var(--coral)">32.3%</td><td><div class="funnel-bar-wrap"><div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:32%;background:var(--coral)"></div></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly breakdown -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Monthly Breakdown</div>
+            <div class="panel-sub">Enrollments, meetings, and opt-outs by month</div>
+          </div>
+        </div>
+        <div style="padding:0 4px">
+          <table class="month-table">
+            <thead>
+              <tr><th>Month</th><th>Enrolled</th><th>Meetings</th><th>Opt-Outs</th><th>To Nurture</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Nov '25</td><td class="td-num">142</td><td class="td-green">8</td><td class="td-num">11</td><td class="td-coral">46</td></tr>
+              <tr><td>Dec '25</td><td class="td-num">168</td><td class="td-green">9</td><td class="td-num">13</td><td class="td-coral">54</td></tr>
+              <tr><td>Jan '26</td><td class="td-num">201</td><td class="td-green">12</td><td class="td-num">14</td><td class="td-coral">65</td></tr>
+              <tr><td>Feb '26</td><td class="td-num">187</td><td class="td-green">11</td><td class="td-num">12</td><td class="td-coral">61</td></tr>
+              <tr><td>Mar '26</td><td class="td-num">174</td><td class="td-green">10</td><td class="td-num">11</td><td class="td-coral">57</td></tr>
+              <tr><td>Apr '26</td><td class="td-num">128</td><td class="td-green">8</td><td class="td-num">9</td><td class="td-coral">40</td></tr>
+              <tr style="border-top:1px solid var(--border)">
+                <td style="font-weight:700;color:var(--text)">Total</td>
+                <td style="font-weight:700;color:var(--text)">1,000</td>
+                <td style="font-weight:700;color:var(--green)">58</td>
+                <td style="font-weight:700;color:var(--text)">70</td>
+                <td style="font-weight:700;color:var(--coral)">323</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     TAB 3 — SUGGESTED FEATURES
+════════════════════════════════════════ -->
+<div id="tab-features" class="tab-content">
+  <div class="features-wrap">
+    <div class="features-intro">
+      <h2>Suggested Features</h2>
+      <p>Three additions that would meaningfully improve how a sales org uses this system — without adding noise or complexity.</p>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon" style="background:rgba(255,99,71,.12)">🔔</div>
+      <div class="feature-body">
+        <div class="feature-title">BDR Slack / Teams Alert on High-Value Re-Engagement</div>
+        <div class="feature-desc">
+          When a contact from a target account (e.g. 200+ employees, specific industry) logs back in after inactivity, send an instant ping to the assigned BDR's Slack or Teams channel before the automated sequence even starts. The rep gets a 1-hour head start to add a personal note or call first — turning an automated touch into a warm one. No alert goes out for low-priority accounts.
+        </div>
+        <div class="feature-tags">
+          <span class="feature-tag">Slack API</span>
+          <span class="feature-tag">Teams Webhook</span>
+          <span class="feature-tag">SFDC Account Fields</span>
+          <span class="feature-tag">Low complexity</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon" style="background:rgba(88,166,255,.1)">📊</div>
+      <div class="feature-body">
+        <div class="feature-title">Account Scoring Layer</div>
+        <div class="feature-desc">
+          Not every re-engaged user is worth the same BDR effort. Pull signals from SFDC — company size, industry vertical, number of free seats, deal size of similar accounts — and assign a priority score (1–10) to each re-engagement event. High-score contacts get the full manual sequence; mid-range get auto-only; low-score go straight to nurture. Keeps BDR time focused on accounts that can actually close.
+        </div>
+        <div class="feature-tags">
+          <span class="feature-tag">SFDC Account Object</span>
+          <span class="feature-tag">Scoring Logic</span>
+          <span class="feature-tag">Outreach Priority</span>
+          <span class="feature-tag">Medium complexity</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon" style="background:rgba(63,185,80,.1)">🗂️</div>
+      <div class="feature-body">
+        <div class="feature-title">SFDC Activity Logging</div>
+        <div class="feature-desc">
+          Write every sequence event — email sent, call logged, meeting booked — back to the SFDC contact record as a completed activity. When an AE picks up a converted opportunity, they see the full re-engagement history without ever leaving Salesforce. Also enables accurate attribution: know exactly which sequence step sourced the meeting.
+        </div>
+        <div class="feature-tags">
+          <span class="feature-tag">SFDC Activity Object</span>
+          <span class="feature-tag">Attribution</span>
+          <span class="feature-tag">AE Handoff</span>
+          <span class="feature-tag">Low complexity</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════ -->
+<script>
+/* ── Tab switching ── */
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'reporting' && !chartsBuilt) buildCharts();
+}
+
+/* ── Mock contacts ── */
+const CONTACTS = [
+  { name:"Sarah Chen",    email:"s.chen@brightwave.io",     company:"Brightwave",     days:34, lapses:1, color:"#FF6347" },
+  { name:"Marcus Webb",   email:"m.webb@novaretail.com",    company:"Nova Retail",    days:28, lapses:3, color:"#8b5cf6" },
+  { name:"Priya Nair",    email:"p.nair@looplogistics.com", company:"Loop Logistics", days:45, lapses:2, color:"#58A6FF" },
+  { name:"James Okafor",  email:"j.okafor@zenithmed.com",   company:"Zenith Med",     days:8,  lapses:1, color:"#3FB950" },
+  { name:"Talia Ross",    email:"t.ross@stackforge.dev",    company:"Stackforge",     days:22, lapses:1, color:"#D29922" },
+  { name:"Derek Huang",   email:"d.huang@clearpath.ai",     company:"Clearpath AI",   days:3,  lapses:1, color:"#ef4444" },
+  { name:"Amara Diallo",  email:"a.diallo@peakfinance.com", company:"Peak Finance",   days:60, lapses:4, color:"#ec4899" },
+  { name:"Leo Vasquez",   email:"l.vasquez@driftpay.com",   company:"Driftpay",       days:19, lapses:1, color:"#10b981" },
+  { name:"Yuki Tanaka",   email:"y.tanaka@orbitech.jp",     company:"Orbitech",       days:31, lapses:2, color:"#3b82f6" },
+  { name:"Chloe Martin",  email:"c.martin@sunsetmedia.co",  company:"Sunset Media",   days:53, lapses:3, color:"#a78bfa" },
+];
+
+let contactIdx = 0;
+let stats = { logins:0, passed:0, enrolled:0, recur:0 };
+let threshold = 21;
+let enrolledEmails = new Set();
+let recurEmails = new Set();
+let firstEvent = true;
+let firstEnrolled = true;
+let firstRecur = true;
+
+function updateThreshold(v) {
+  threshold = parseInt(v);
+  document.getElementById('thresh-display').textContent = v + 'd';
+  document.getElementById('stat-thresh-label').textContent = v + '+ days inactive';
+}
+
+function now() { return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function initials(n) { return n.split(' ').map(p=>p[0]).join(''); }
+
+function addEvent(icon, cls, name, detail) {
+  const feed = document.getElementById('event-feed');
+  if (firstEvent) { feed.innerHTML = ''; firstEvent = false; }
+  const el = document.createElement('div');
+  el.className = 'event-item';
+  el.innerHTML = `
+    <div class="ev-icon ${cls}">${icon}</div>
+    <div class="ev-body">
+      <div class="ev-name">${name}</div>
+      <div class="ev-detail">${detail}</div>
+    </div>
+    <div class="ev-time">${now()}</div>`;
+  feed.prepend(el);
+}
+
+function addEnrolled(c, isRecur) {
+  const list = document.getElementById('enrolled-list');
+  if (firstEnrolled) { list.innerHTML = ''; firstEnrolled = false; }
+  const row = document.createElement('div');
+  row.className = 'enrolled-row';
+  row.innerHTML = `
+    <div class="avatar" style="background:${c.color}">${initials(c.name)}</div>
+    <div class="enr-info">
+      <div class="enr-name">${c.name}</div>
+      <div class="enr-company">${c.company} · ${c.email}</div>
+    </div>
+    <span class="tag tag-days">${c.days}d</span>
+    ${isRecur ? '<span class="tag tag-recur">Multi-Lapse</span>' : '<span class="tag tag-seq">Win-Back</span>'}`;
+  list.prepend(row);
+}
+
+function addRecurring(c) {
+  const list = document.getElementById('recurring-list');
+  if (firstRecur) { list.innerHTML = ''; firstRecur = false; }
+  const row = document.createElement('div');
+  row.className = 'recur-row';
+  row.innerHTML = `
+    <div class="avatar" style="background:${c.color}">${initials(c.name)}</div>
+    <div class="enr-info">
+      <div class="enr-name">${c.name} <span style="color:var(--text-muted);font-size:11px">· ${c.company}</span></div>
+      <div class="enr-company">${c.lapses} inactive cycles detected</div>
+    </div>
+    <span class="recur-badge">Multi-Lapse Flow</span>`;
+  list.prepend(row);
+}
+
+function updateStats() {
+  document.getElementById('stat-logins').textContent   = stats.logins;
+  document.getElementById('stat-passed').textContent   = stats.passed;
+  document.getElementById('stat-enrolled').textContent = stats.enrolled;
+  document.getElementById('stat-recur').textContent    = stats.recur;
+}
+
+async function fireBulkLogins() {
+  const btn = document.getElementById('fire-bulk-btn');
+  const singleBtn = document.getElementById('fire-btn');
+  btn.disabled = true; singleBtn.disabled = true;
+  btn.textContent = '⏳ Running...';
+  for (let i = 0; i < 10; i++) {
+    await fireLoginEvent(true);
+    await delay(300);
+  }
+  btn.disabled = false; singleBtn.disabled = false;
+  btn.textContent = '⚡ Simulate 10';
+}
+
+function clearFeed() {
+  document.getElementById('event-feed').innerHTML = '<div class="empty"><div class="ei">📡</div><p>Feed cleared. Hit "Simulate Login" to run another contact.</p></div>';
+  firstEvent = true;
+}
+
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+async function fireLoginEvent(bulk = false) {
+  const btn = document.getElementById('fire-btn');
+  if (!bulk) { btn.disabled = true; btn.textContent = '⏳ Processing...'; }
+
+  const c = CONTACTS[contactIdx % CONTACTS.length];
+  contactIdx++;
+  stats.logins++;
+  updateStats();
+
+  addEvent('🔔', 'login', `Login detected · ${c.name}`, `${c.email} · Free tier · ${now()}`);
+  await delay(750);
+
+  addEvent('☁️', 'sfdc', `Salesforce lookup · ${c.name}`, `Contact found · Last active: ${c.days} days ago · ${c.lapses} prior lapse${c.lapses>1?'s':''}`);
+  await delay(850);
+
+  if (c.days < threshold) {
+    addEvent('⏭️', 'skip', `Skipped · ${c.name}`, `Last active ${c.days}d ago — below ${threshold}d threshold`);
+  } else {
+    stats.passed++;
+    updateStats();
+    addEvent('✅', 'sfdc', `Threshold passed · ${c.name}`, `${c.days}d inactive — exceeds ${threshold}d threshold`);
+    await delay(650);
+
+    const isRecur = c.lapses >= 2;
+
+    if (enrolledEmails.has(c.email)) {
+      addEvent('🔁', 'skip', `Duplicate skipped · ${c.name}`, 'Already active in a sequence');
+    } else {
+      enrolledEmails.add(c.email);
+
+      if (isRecur && !recurEmails.has(c.email)) {
+        recurEmails.add(c.email);
+        stats.recur++;
+        stats.enrolled++;
+        updateStats();
+        await delay(600);
+        addEvent('🔁', 'recurr', `Recurring inactivity detected · ${c.name}`, `${c.lapses} lapse cycles — routing to Multi-Lapse High-Touch Flow`);
+        addEnrolled(c, true);
+        addRecurring(c);
+      } else {
+        stats.enrolled++;
+        updateStats();
+        await delay(600);
+        addEvent('🚀', 'enroll', `Enrolled in Win-Back Flow · ${c.name}`, 'Step 1 (Welcome Back Email) queued · starts in 1 hour');
+        addEnrolled(c, false);
+      }
+    }
+  }
+
+  if (!bulk) { await delay(300); btn.disabled = false; btn.innerHTML = '▶ Simulate Login'; }
+}
+
+/* ── Charts ── */
+let chartsBuilt = false;
+const CHART_DEFAULTS = {
+  color: '#8B949E',
+  borderColor: '#30363D',
+};
+Chart.defaults.color = '#8B949E';
+Chart.defaults.borderColor = '#30363D';
+
+function buildCharts() {
+  chartsBuilt = true;
+
+  const months = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'];
+  const enrolled = [142, 168, 201, 187, 174, 128];
+  const meetings = [8, 9, 12, 11, 10, 8];
+
+  new Chart(document.getElementById('chart-monthly'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Enrolled',
+          data: enrolled,
+          backgroundColor: 'rgba(255,99,71,0.18)',
+          borderColor: '#FF6347',
+          borderWidth: 1.5,
+          borderRadius: 4,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Meetings Booked',
+          data: meetings,
+          type: 'line',
+          borderColor: '#3FB950',
+          backgroundColor: 'rgba(63,185,80,0.12)',
+          borderWidth: 2,
+          pointBackgroundColor: '#3FB950',
+          pointRadius: 4,
+          tension: 0.35,
+          yAxisID: 'y1',
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { font: { size: 11 }, boxWidth: 12 } } },
+      scales: {
+        y:  { position: 'left',  grid: { color: '#21262D' }, ticks: { font: { size: 11 } }, title: { display: true, text: 'Enrolled', font: { size: 11 } } },
+        y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { font: { size: 11 } }, title: { display: true, text: 'Meetings', font: { size: 11 } } },
+        x:  { grid: { color: '#21262D' }, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('chart-outcomes'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Meeting Booked', 'Moved to Nurture', 'Opted Out', 'No Response'],
+      datasets: [{
+        data: [58, 323, 70, 549],
+        backgroundColor: ['#3FB950', '#FF6347', '#D29922', '#30363D'],
+        borderColor: '#161B22',
+        borderWidth: 2,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 12, padding: 14 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed} (${(ctx.parsed/10).toFixed(1)}%)`
+          }
+        }
+      }
+    }
+  });
+}
+</script>
+
+</body>
+</html>
